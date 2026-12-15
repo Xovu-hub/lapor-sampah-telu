@@ -493,112 +493,106 @@
     <div id="toast-message">Notifikasi</div>
   </div>
 <script>
-    const STORAGE_KEYS = {
-      REPORTS: 'telu_trash_reports_v4',
-      USERS: 'telu_trash_users_v4',
-      CURRENT_USER_ID: 'telu_trash_current_user_v4',
-      REDEMPTIONS: 'telu_trash_redemptions_v1'
-    };
+      const STORAGE_KEYS = {
+        REPORTS: 'telu_trash_reports_v4',
+        USERS: 'telu_trash_users_v4',
+        CURRENT_USER_ID: 'telu_trash_current_user_v4',
+        REDEMPTIONS: 'telu_trash_redemptions_v1'
+      };
 
-    async function verifyAdminPin(e) {
-  e.preventDefault();
+      async function verifyAdminPin(e) {
+    e.preventDefault();
 
-  const { data: { user }, error } =
-    await supabaseClient.auth.getUser();
+    const { data: { user }, error } =
+      await supabaseClient.auth.getUser();
 
-  if (error || !user) {
-    showToast('Silakan login terlebih dahulu.', true);
-    return;
+    if (error || !user) {
+      showToast('Silakan login terlebih dahulu.', true);
+      return;
+    }
+
+    const { data, error: adminError } =
+      await supabaseClient.rpc('is_admin');
+
+    if (adminError || data !== true) {
+      showToast('Akses admin ditolak.', true);
+      return;
+    }
+
+    isAdminMode = true;
+    closeAdminModal();
+    renderAll();
+    showToast('Panel Admin berhasil dibuka.');
   }
 
-  const { data, error: adminError } =
-    await supabaseClient.rpc('is_admin');
+     let reports = [];
+let users = [];
+let redemptions = [];
+     let currentUserId = null;
+      let isAdminMode = false;
+      let currentBoardTab = 'public';
+      let uploadedPhotoBase64 = '';
 
-  if (adminError || data !== true) {
-    showToast('Akses admin ditolak.', true);
-    return;
-  }
+      // Stealth shortcut state
+      let logoClickCount = 0;
+      let logoClickTimer = null;
+      let typedSecretBuffer = '';
+  document.addEventListener('DOMContentLoaded', () => {
+        updateClock();
+        setInterval(updateClock, 1000);
+        setupStealthShortcuts();
+        renderAll();
+      });
 
-  isAdminMode = true;
-  closeAdminModal();
-  renderAll();
-  showToast('Panel Admin berhasil dibuka.');
+      function updateClock() {
+        const now = new Date();
+        const formatted = now.toLocaleString('id-ID', {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        document.getElementById('live-clock').textContent = formatted.toUpperCase() + ' WIB';
+      }
+
+      function showToast(msg, isError = false) {
+        const box = document.getElementById('toast-box');
+        const text = document.getElementById('toast-message');
+        text.textContent = msg;
+        box.style.backgroundColor = isError ? '#C8102E' : '#141413';
+        box.classList.remove('hidden');
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => {
+          box.classList.add('hidden');
+        }, 3800);
+      }
+
+function saveData() {
+  // Data utama disimpan langsung ke Supabase.
+  // Tidak menggunakan localStorage lagi.
 }
 
-    let reports = JSON.parse(localStorage.getItem(STORAGE_KEYS.REPORTS)) || [];
-    let users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS)) || [];
-    let redemptions = JSON.parse(localStorage.getItem(STORAGE_KEYS.REDEMPTIONS)) || [];
-    let currentUserId = localStorage.getItem(STORAGE_KEYS.CURRENT_USER_ID) || null;
-    let isAdminMode = false;
-    let currentBoardTab = 'public';
-    let uploadedPhotoBase64 = '';
+  async function loadCurrentUser() {
+    const { data: { user }, error: authError } =
+      await supabaseClient.auth.getUser();
 
-    // Stealth shortcut state
-    let logoClickCount = 0;
-    let logoClickTimer = null;
-    let typedSecretBuffer = '';
-document.addEventListener('DOMContentLoaded', () => {
-      updateClock();
-      setInterval(updateClock, 1000);
-      setupStealthShortcuts();
-      renderAll();
-    });
-
-    function updateClock() {
-      const now = new Date();
-      const formatted = now.toLocaleString('id-ID', {
-        weekday: 'short',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      });
-      document.getElementById('live-clock').textContent = formatted.toUpperCase() + ' WIB';
+    if (authError || !user) {
+      currentUserId = null;
+      return null;
     }
 
-    function showToast(msg, isError = false) {
-      const box = document.getElementById('toast-box');
-      const text = document.getElementById('toast-message');
-      text.textContent = msg;
-      box.style.backgroundColor = isError ? '#C8102E' : '#141413';
-      box.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => {
-        box.classList.add('hidden');
-      }, 3800);
-    }
+    const { data: profile, error } = await supabaseClient
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single();
 
-    function saveData() {
-      localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(reports));
-      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-      localStorage.setItem(STORAGE_KEYS.REDEMPTIONS, JSON.stringify(redemptions));
-      if (currentUserId) {
-        localStorage.setItem(STORAGE_KEYS.CURRENT_USER_ID, currentUserId);
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER_ID);
-      }
-    }
-
-async function loadCurrentUser() {
-  const { data: { user }, error: authError } =
-    await supabaseClient.auth.getUser();
-
-  if (authError || !user) {
-    currentUserId = null;
-    return null;
-  }
-
-  const { data: profile, error } = await supabaseClient
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
-
-  if (error) {
-    showToast('Gagal mengambil profil mahasiswa: ' + error.message, true);
-    return null;
+    if (error) {
+      showToast('Gagal mengambil profil mahasiswa: ' + error.message, true);
+      return null;
   }
 
   currentUserId = user.id;
@@ -850,68 +844,122 @@ async function handleStudentLogout() {
       selectedRewardKey = null;
     }
 
-    function submitRedemption(event) {
-      event.preventDefault();
-      const user = getCurrentUser();
-      const reward = REWARDS[selectedRewardKey];
-      if (!user || !reward) return;
-      if (user.points < reward.cost) { closeRedeemModal(); showToast('Poin tidak mencukupi.', true); return; }
-      let details = {};
-      if (selectedRewardKey === 'robux') {
-        const username = document.getElementById('redeem-roblox-user').value.trim();
-        const confirmation = document.getElementById('redeem-roblox-confirm').value.trim();
-        if (username.toLowerCase() !== confirmation.toLowerCase()) {
-          showToast('Konfirmasi username Roblox tidak sama.', true); return;
-        }
-        details = { robloxUsername: username };
-      } else {
-        const recipientName = document.getElementById('redeem-recipient').value.trim();
-        const address = document.getElementById('redeem-address').value.trim();
-        if (!recipientName || !address) { showToast('Nama lengkap dan alamat wajib diisi.', true); return; }
-        details = { recipientName, address };
-      }
-      if (!confirm(`Kirim permintaan ${reward.name} dengan biaya ${reward.cost} poin?`)) return;
-      user.points -= reward.cost;
-      redemptions.unshift({
-        id: 'RED-' + Date.now(), userId: user.id, studentName: user.name, studentNim: user.nim,
-        reward: reward.name, rewardKey: selectedRewardKey, cost: reward.cost, ...details,
-        status: 'Menunggu diproses', createdAt: new Date().toLocaleString('id-ID'),
-        processedAt: null, adminNote: ''
-      });
-      saveData(); closeRedeemModal(); renderAll();
-      showToast(`Permintaan ${reward.name} terkirim. Simpan username/alamat tetap benar.`);
-    }
 
-    function renderRedemptionInfo() {
-      const area = document.getElementById('redemption-info');
-      if (!area) return;
-      const user = getCurrentUser();
-      if (!user) { area.textContent = 'Login sebagai mahasiswa untuk menukarkan poin.'; return; }
-      const mine = redemptions.filter(item => item.userId === user.id);
-      area.innerHTML = `<strong>Poin tersedia: ${user.points} poin.</strong>` +
-        (mine.length ? `<div class="mt-2 space-y-1"><strong>Riwayat penukaran:</strong>${mine.slice(0,5).map(item =>
-          `<div class="border-l-2 border-[#FBBF24] pl-2">${escapeHtml(item.reward)} — ${item.cost} poin — <strong>${escapeHtml(item.status)}</strong></div>`).join('')}</div>` : '<div class="mt-1">Belum ada riwayat penukaran.</div>');
-    }
+async function submitRedemption(event) {
+  event.preventDefault();
 
-    function adminProcessRedemption(id, decision) {
-      const item = redemptions.find(r => r.id === id);
-      if (!item || item.status !== 'Menunggu diproses') return;
-      if (decision === 'reject') {
-        const reason = prompt('Alasan penolakan (wajib diisi):', 'Stok hadiah belum tersedia');
-        if (reason === null) return;
-        const user = users.find(u => u.id === item.userId);
-        if (user) user.points += item.cost;
-        item.status = 'Ditolak — poin dikembalikan';
-        item.adminNote = reason.trim() || 'Permintaan ditolak';
-      } else {
-        if (!confirm('Tandai penukaran ini sudah diproses/dikirim?')) return;
-        item.status = 'Selesai';
-        item.adminNote = 'Diproses oleh admin';
-      }
-      item.processedAt = new Date().toLocaleString('id-ID');
-      saveData(); renderAll();
-      showToast(decision === 'reject' ? 'Penukaran ditolak dan poin dikembalikan.' : 'Penukaran ditandai selesai.');
+  const user = getCurrentUser();
+  const reward = REWARDS[selectedRewardKey];
+
+  if (!user || !reward) {
+    showToast('Silakan login terlebih dahulu!', true);
+    return;
+  }
+
+  let robloxUsername = null;
+  let confirmUsername = null;
+  let recipientName = null;
+  let shippingAddress = null;
+
+  if (selectedRewardKey === 'robux') {
+    robloxUsername = document.getElementById('redeem-roblox-user').value.trim();
+    confirmUsername = document.getElementById('redeem-roblox-confirm').value.trim();
+
+    if (!robloxUsername || robloxUsername.toLowerCase() !== confirmUsername.toLowerCase()) {
+      showToast('Username Roblox tidak cocok!', true);
+      return;
     }
+  } else {
+    recipientName = document.getElementById('redeem-recipient').value.trim();
+    shippingAddress = document.getElementById('redeem-address').value.trim();
+
+    if (!recipientName || !shippingAddress) {
+      showToast('Nama lengkap dan alamat wajib diisi.', true);
+      return;
+    }
+  }
+
+  if (!confirm(`Kirim permintaan ${reward.name} dengan biaya ${reward.cost} poin?`)) return;
+
+  const { error } = await supabaseClient.rpc('submit_redemption', {
+    p_reward_name: selectedRewardKey,
+    p_roblox_username: robloxUsername,
+    p_confirm_username: confirmUsername,
+    p_recipient_name: recipientName,
+    p_shipping_address: shippingAddress
+  });
+
+  if (error) {
+    console.error('Penukaran gagal:', error);
+    showToast('Penukaran gagal: ' + error.message, true);
+    return;
+  }
+
+  await loadCurrentUser();
+  await loadRedemptionsFromSupabase();
+
+  closeRedeemModal();
+  await renderAll();
+
+  showToast('Permintaan penukaran berhasil dikirim!');
+}
+
+
+async function adminProcessRedemption(id, decision) {
+  if (!isAdminMode) {
+    showToast('Akses admin ditolak!', true);
+    return;
+  }
+
+  const isReject = decision === 'reject';
+  let reason = 'Diproses oleh admin';
+
+  if (isReject) {
+    reason = prompt('Alasan penolakan:', 'Stok hadiah belum tersedia');
+
+    if (reason === null) return;
+
+    reason = reason.trim() || 'Permintaan ditolak';
+  } else {
+    if (!confirm('Tandai penukaran ini sudah selesai?')) return;
+  }
+
+  const { error } = await supabaseClient.rpc(
+    'admin_process_redemption',
+    {
+      p_redemption_id: Number(id),
+      p_decision: isReject ? 'ditolak' : 'selesai',
+      p_note: reason
+    }
+  );
+
+  if (error) {
+    console.error('Gagal memproses penukaran:', error);
+    showToast('Gagal memproses: ' + error.message, true);
+    return;
+  }
+
+  await loadCurrentUser();
+
+  const { data, error: loadError } = await supabaseClient
+    .from('redemptions')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (loadError) {
+    showToast('Status berubah, tetapi riwayat gagal dimuat: ' + loadError.message, true);
+    return;
+  }
+
+  redemptions = data;
+  renderAll();
+
+  showToast(
+    isReject
+      ? 'Penukaran ditolak dan poin dikembalikan.'
+      : 'Penukaran berhasil ditandai selesai.'
+  );
+}
 
     // =========================================================================
     // REPORT SUBMISSION (Poin belum diberikan sebelum dikonfirmasi admin)
@@ -956,56 +1004,80 @@ async function handleReportSubmit(e) {
     return;
   }
 
-  const { data, error } = await supabaseClient
-    .from('reports')
-    .insert({
-      user_id: user.id,
-      category: category,
-      description: description,
-      location: location,
-      status: 'pending',
-      awarded_points: 0
-    })
-    .select()
-    .single();
+  let photoUrl = null;
+  let uploadedPath = null;
 
-  if (error) {
-    console.error('Gagal menyimpan laporan:', error);
+  try {
+    if (uploadedPhotoBase64) {
+      const response = await fetch(uploadedPhotoBase64);
+      const photoBlob = await response.blob();
+
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(photoBlob.type)) {
+        throw new Error('Format foto harus JPG, PNG, atau WEBP.');
+      }
+
+      if (photoBlob.size > 5 * 1024 * 1024) {
+        throw new Error('Ukuran foto maksimal 5 MB.');
+      }
+
+      const extension = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp'
+      }[photoBlob.type];
+
+      uploadedPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+
+      const { error: uploadError } = await supabaseClient.storage
+        .from('report-photos')
+        .upload(uploadedPath, photoBlob, {
+          contentType: photoBlob.type,
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = supabaseClient.storage
+        .from('report-photos')
+        .getPublicUrl(uploadedPath);
+
+      photoUrl = publicData.publicUrl;
+    }
+
+    const { error } = await supabaseClient
+      .from('reports')
+      .insert({
+        user_id: user.id,
+        category,
+        description,
+        location,
+        status: 'pending',
+        awarded_points: 0,
+        is_anonymous: isAnonymous,
+        photo_url: photoUrl
+      });
+
+    if (error) throw error;
+
+    e.target.reset();
+    clearPhoto();
+
+    await loadReportsFromSupabase();
+    renderAll();
+
+    showToast('Laporan berhasil dikirim ke Supabase!');
+
+  } catch (error) {
+    console.error('Gagal mengirim laporan:', error);
+
+    if (uploadedPath) {
+      await supabaseClient.storage
+        .from('report-photos')
+        .remove([uploadedPath]);
+    }
+
     showToast('Laporan gagal dikirim: ' + error.message, true);
-    return;
   }
-
-  const newReport = {
-    id: data.id,
-    userId: user.id,
-    reporterName: isAnonymous ? 'Anonim' : user.name,
-    reporterNim: user.nim,
-    reporterFaculty: user.faculty,
-    isAnonymous: isAnonymous,
-    zone: 'Dalam Kampus',
-    location: data.location,
-    category: data.category,
-    description: data.description,
-    photo: uploadedPhotoBase64,
-    status: data.status,
-    pointAwarded: false,
-    upvotes: 1,
-    createdAt: new Date(data.created_at).toLocaleString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  };
-
-  reports.unshift(newReport);
-
-  e.target.reset();
-  clearPhoto();
-  renderAll();
-
-  showToast('Laporan berhasil dikirim ke Supabase!');
 }
 
     // =========================================================================
@@ -1018,69 +1090,18 @@ async function adminConfirmReport(reportId) {
     return;
   }
 
-  const report = reports.find(r => r.id === reportId);
+  const { error } = await supabaseClient.rpc(
+    'admin_confirm_report',
+    { p_report_id: reportId }
+  );
 
-  if (!report) {
-    showToast('Laporan tidak ditemukan!', true);
+  if (error) {
+    console.error('Gagal konfirmasi:', error);
+    showToast('Gagal konfirmasi: ' + error.message, true);
     return;
   }
 
-  if (report.status !== 'pending') {
-    showToast('Laporan sudah diproses!', true);
-    return;
-  }
-
-  const { data: updated, error: reportError } =
-    await supabaseClient
-      .from('reports')
-      .update({
-        status: 'terkonfirmasi',
-        awarded_points: 1
-      })
-      .eq('id', reportId)
-      .eq('status', 'pending')
-      .select('id, user_id')
-      .single();
-
-  if (reportError || !updated) {
-    console.error('Gagal konfirmasi:', reportError);
-    showToast(
-      'Gagal konfirmasi: ' + (reportError?.message || 'Laporan tidak ditemukan'),
-      true
-    );
-    return;
-  }
-
-  const { data: profile, error: profileError } =
-    await supabaseClient
-      .from('profiles')
-      .select('points')
-      .eq('id', updated.user_id)
-      .single();
-
-  if (profileError) {
-    console.error('Gagal membaca poin:', profileError);
-    showToast('Status laporan berubah, tetapi poin belum ditambahkan.', true);
-    await loadReportsFromSupabase();
-    renderAll();
-    return;
-  }
-
-  const { error: pointsError } = await supabaseClient
-    .from('profiles')
-    .update({
-      points: (profile.points || 0) + 1
-    })
-    .eq('id', updated.user_id);
-
-  if (pointsError) {
-    console.error('Gagal menambahkan poin:', pointsError);
-    showToast('Status berubah, tetapi poin gagal ditambahkan.', true);
-    await loadReportsFromSupabase();
-    renderAll();
-    return;
-  }
-
+  await loadCurrentUser();
   await loadReportsFromSupabase();
   renderAll();
 
@@ -1088,14 +1109,30 @@ async function adminConfirmReport(reportId) {
 }
 
 
-    function adminUpdateStatus(reportId, newStatus) {
-      const rpt = reports.find(r => r.id === reportId);
-      if (!rpt) return;
-      rpt.status = newStatus;
-      saveData();
-      renderAll();
-      showToast(`Status laporan ${reportId} diubah menjadi: ${newStatus.toUpperCase()}.`);
+  async function adminUpdateStatus(reportId, newStatus) {
+  if (!isAdminMode) {
+    showToast('Akses admin ditolak!', true);
+    return;
+  }
+
+  const { error } = await supabaseClient.rpc(
+    'admin_update_report_status',
+    {
+      p_report_id: reportId,
+      p_new_status: newStatus
     }
+  );
+
+  if (error) {
+    showToast('Gagal mengubah status: ' + error.message, true);
+    return;
+  }
+
+  await loadReportsFromSupabase();
+  renderAll();
+
+  showToast('Status laporan berhasil diperbarui.');
+}
 
   
 async function adminDeleteReport(reportId) {
@@ -1104,44 +1141,61 @@ async function adminDeleteReport(reportId) {
     return;
   }
 
-  const confirmed = confirm('Yakin ingin menolak dan menghapus laporan ini?');
+  const confirmed = confirm('Yakin ingin menghapus laporan ini?');
   if (!confirmed) return;
 
-  const { error } = await supabaseClient
-    .from('reports')
-    .delete()
-    .eq('id', reportId);
+  const { error } = await supabaseClient.rpc(
+    'admin_delete_report',
+    { p_report_id: reportId }
+  );
 
   if (error) {
     console.error('Gagal menghapus laporan:', error);
-    showToast('Gagal menolak laporan: ' + error.message, true);
+    showToast('Gagal menghapus laporan: ' + error.message, true);
     return;
   }
 
   await loadReportsFromSupabase();
   renderAll();
 
-  showToast('Laporan berhasil ditolak dan dihapus.');
+  showToast('Laporan berhasil dihapus.');
+} 
+
+
+ function resetAllSystemData() {
+  if (!isAdminMode) {
+    showToast('Akses admin ditolak!', true);
+    return;
+  }
+
+  showToast(
+    'Fitur reset sementara dinonaktifkan. Data Supabase tetap aman.',
+    true
+  );
 }
 
+   async function upvoteReport(reportId) {
+  if (!currentUserId) {
+    showToast('Silakan login terlebih dahulu!', true);
+    openAuthModal('login');
+    return;
+  }
 
-    function resetAllSystemData() {
-      if (!confirm('Yakin menghapus semua laporan, riwayat penukaran, dan mereset seluruh poin akun? Tindakan ini tidak dapat dibatalkan.')) return;
-      reports = []; redemptions = [];
-      users = users.map(u => ({ ...u, points: 0 }));
-      saveData();
-      renderAll();
-      showToast('Seluruh data laporan dihapus & poin direset ke 0.');
-    }
+  const { error } = await supabaseClient.rpc(
+    'upvote_report',
+    { p_report_id: reportId }
+  );
 
-    function upvoteReport(reportId) {
-      const rpt = reports.find(r => r.id === reportId);
-      if (!rpt) return;
-      rpt.upvotes += 1;
-      saveData();
-      renderAll();
-      showToast(`Dukungan ditambahkan untuk laporan ${reportId}.`);
-    }
+  if (error) {
+    showToast(error.message, true);
+    return;
+  }
+
+  await loadReportsFromSupabase();
+  renderAll();
+
+  showToast('Dukungan berhasil ditambahkan!');
+}
 
     // =========================================================================
     // BOARD TABS & RENDERING ENGINE
@@ -1156,94 +1210,110 @@ async function adminDeleteReport(reportId) {
       renderAll();
     }
 
-async function loadReportsFromSupabase() {
+async function loadRedemptionsFromSupabase() {
   const { data, error } = await supabaseClient
-    .from('reports')
-    .select(`
-      id,
-      user_id,
-      category,
-      description,
-      location,
-      status,
-      awarded_points,
-      created_at,
-      profiles:user_id (
-        full_name,
-        student_id
-      )
-    `)
+    .from('redemptions')
+    .select('*')
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error('Gagal memuat laporan:', error);
-    showToast('Gagal memuat laporan dari database.', true);
+    console.error('Gagal memuat penukaran:', error);
+    showToast('Gagal memuat penukaran: ' + error.message, true);
     return false;
   }
 
-  reports = data.map(r => ({
-    id: r.id,
-    userId: r.user_id,
-    category: r.category,
-    description: r.description,
-    location: r.location,
-    zone: 'Dalam Kampus',
-    status: r.status,
-    pointAwarded: r.awarded_points > 0,
-    reporterName: r.profiles?.full_name || 'Mahasiswa',
-    reporterNim: r.profiles?.student_id || '-',
-    createdAt: new Date(r.created_at).toLocaleString('id-ID'),
-    photo: ''
-  }));
+  let profileMap = {};
+
+  if (isAdminMode) {
+    const { data: profiles, error: profileError } = await supabaseClient
+      .from('profiles')
+      .select('id, full_name, student_id');
+
+    if (profileError) {
+      console.error('Gagal memuat profil:', profileError);
+    } else {
+      profiles.forEach(p => {
+        profileMap[p.id] = p;
+      });
+    }
+  } else {
+    const user = getCurrentUser();
+
+    if (user) {
+      const { data: profile } = await supabaseClient
+        .from('profiles')
+        .select('id, full_name, student_id')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profile) profileMap[profile.id] = profile;
+    }
+  }
+
+  redemptions = data.map(r => {
+    const profile = profileMap[r.user_id];
+
+    return {
+      id: r.id,
+      userId: r.user_id,
+      studentName: profile?.full_name || 'Mahasiswa',
+      studentNim: profile?.student_id || '-',
+      reward: r.reward_name,
+      rewardKey: r.roblox_username ? 'robux' : '',
+      cost: r.points_used,
+      robloxUsername: r.roblox_username,
+      recipientName: r.recipient_name,
+      address: r.shipping_address,
+      status: r.status === 'pending'
+        ? 'Menunggu diproses'
+        : r.status === 'ditolak'
+          ? 'Ditolak — poin dikembalikan'
+          : 'Selesai',
+      createdAt: new Date(r.created_at).toLocaleString('id-ID'),
+      processedAt: r.processed_at,
+      adminNote: r.admin_note || ''
+    };
+  });
 
   return true;
 }
+  return true;
+
+function renderRedemptionInfo() {
+  const container = document.getElementById('redemption-info');
+  if (!container) return;
+
+  const user = getCurrentUser();
+
+  if (!user) {
+    container.textContent = 'Login sebagai mahasiswa untuk menukarkan poin.';
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="font-bold">
+      Poin kamu saat ini: ${Number(user.points) || 0} poin
+    </div>
+    <div class="mt-1">
+      Pilih hadiah yang ingin ditukarkan menggunakan poin kamu.
+    </div>
+  `;
+}
 
    async function renderAll() {
+  await loadReportsFromSupabase();
+  await loadRedemptionsFromSupabase();
+
   renderHeaderAuth();
   renderStats();
-  renderRedemptionInfo();
 
-  if (isAdminMode) {
-    await loadReportsFromSupabase();
+  if (typeof renderRedemptionInfo === 'function') {
+    renderRedemptionInfo();
   }
 
   renderAdminPanel();
   renderReportsBoard();
 }
-
-    function renderHeaderAuth() {
-      const user = getCurrentUser();
-      const headerAuthArea = document.getElementById('header-auth-area');
-      const formNotice = document.getElementById('form-login-notice');
-      const reporterDisplay = document.getElementById('reporter-identity-display');
-
-      if (user) {
-        headerAuthArea.innerHTML = `
-          <div class="bg-[#F4F3EE] border-2 border-[#141413] px-3 py-1.5 flex items-center gap-2.5">
-            <div>
-              <div class="font-bold text-xs leading-tight">${escapeHtml(user.name)} <span class="font-mono text-[10px] text-[#575652]">(${escapeHtml(user.nim)})</span></div>
-              <div class="font-mono text-[11px] font-bold text-[#C8102E]">POIN AKUN: ${user.points} POIN</div>
-            </div>
-            <button onclick="handleStudentLogout()" class="font-mono text-[10px] bg-[#141413] text-white px-2 py-1 hover:bg-[#C8102E] cursor-pointer">
-              KELUAR
-            </button>
-          </div>
-        `;
-        formNotice.classList.add('hidden');
-        reporterDisplay.textContent = `${user.name} (${user.nim} — ${user.faculty})`;
-      } else {
-        headerAuthArea.innerHTML = `
-          <button onclick="openAuthModal('login')" class="brutal-btn bg-[#FFFFFF] hover:bg-[#141413] hover:text-white text-[#141413] font-mono text-xs font-bold px-3.5 py-2.5 flex items-center gap-2 cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            <span>LOGIN / DAFTAR MAHASISWA</span>
-          </button>
-        `;
-        formNotice.classList.remove('hidden');
-        reporterDisplay.textContent = 'Belum Login (Silakan Login/Daftar)';
-      }
-    }
-
     function renderStats() {
       const user = getCurrentUser();
       const total = reports.length;
@@ -1263,37 +1333,156 @@ async function loadReportsFromSupabase() {
       document.getElementById('my-reports-count').textContent = myCount;
     }
 
-    function renderAdminPanel() {
-      const section = document.getElementById('admin-panel-section');
-      const container = document.getElementById('admin-queue-container');
-      if (!isAdminMode) { section.classList.add('hidden'); return; }
-      section.classList.remove('hidden');
-      const pendingReports = reports.filter(r => r.status === 'pending');
-      const pendingRedemptions = redemptions.filter(r => r.status === 'Menunggu diproses');
-      const completedRedemptions = redemptions.filter(r => r.status !== 'Menunggu diproses');
-      container.innerHTML = `
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-          <div class="bg-white border-2 border-[#141413] p-3"><div class="font-mono text-[10px] text-[#575652]">LAPORAN MENUNGGU</div><div class="text-2xl font-extrabold">${pendingReports.length}</div></div>
-          <div class="bg-white border-2 border-[#141413] p-3"><div class="font-mono text-[10px] text-[#575652]">PENUKARAN BARU</div><div class="text-2xl font-extrabold">${pendingRedemptions.length}</div></div>
-          <div class="bg-white border-2 border-[#141413] p-3"><div class="font-mono text-[10px] text-[#575652]">TOTAL MAHASISWA</div><div class="text-2xl font-extrabold">${users.length}</div></div>
-          <div class="bg-white border-2 border-[#141413] p-3"><div class="font-mono text-[10px] text-[#575652]">TOTAL PENUKARAN</div><div class="text-2xl font-extrabold">${redemptions.length}</div></div>
+ function renderAdminPanel() {
+  const section = document.getElementById('admin-panel-section');
+  const container = document.getElementById('admin-queue-container');
+
+  if (!section || !container) return;
+
+  if (!isAdminMode) {
+    section.classList.add('hidden');
+    return;
+  }
+
+  section.classList.remove('hidden');
+
+  const pendingReports = reports.filter(r => r.status === 'pending');
+
+  // Sesuaikan data Supabase dengan format tampilan
+  const normalized = redemptions.map(r => ({
+    id: r.id,
+    userId: r.user_id || r.userId,
+    studentName: r.studentName || r.profiles?.full_name || '—',
+    studentNim: r.studentNim || r.profiles?.student_id || '—',
+    reward: r.reward_name || r.reward,
+    cost: r.points_used ?? r.cost,
+    robloxUsername: r.roblox_username || r.robloxUsername,
+    recipientName: r.recipient_name || r.recipientName,
+    address: r.shipping_address || r.address,
+    status: r.status,
+    adminNote: r.admin_note || r.adminNote,
+    createdAt: r.created_at
+      ? new Date(r.created_at).toLocaleString('id-ID')
+      : r.createdAt || '—'
+  }));
+
+  const pendingRedemptions = normalized.filter(
+    r => r.status === 'pending' || r.status === 'Menunggu diproses'
+  );
+
+  const completedRedemptions = normalized.filter(
+    r => !pendingRedemptions.includes(r)
+  );
+
+  container.innerHTML = `
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div class="bg-white border-2 border-[#141413] p-3">
+        <div class="font-mono text-[10px]">LAPORAN MENUNGGU</div>
+        <div class="text-2xl font-extrabold">${pendingReports.length}</div>
+      </div>
+
+      <div class="bg-white border-2 border-[#141413] p-3">
+        <div class="font-mono text-[10px]">PENUKARAN BARU</div>
+        <div class="text-2xl font-extrabold">${pendingRedemptions.length}</div>
+      </div>
+
+      <div class="bg-white border-2 border-[#141413] p-3">
+        <div class="font-mono text-[10px]">TOTAL MAHASISWA</div>
+        <div class="text-2xl font-extrabold">—</div>
+      </div>
+
+      <div class="bg-white border-2 border-[#141413] p-3">
+        <div class="font-mono text-[10px]">TOTAL PENUKARAN</div>
+        <div class="text-2xl font-extrabold">${normalized.length}</div>
+      </div>
+    </div>
+
+    <div class="mb-6">
+      <h3 class="font-extrabold uppercase mb-3">
+        Antrean Penukaran Hadiah (${pendingRedemptions.length})
+      </h3>
+
+      ${pendingRedemptions.length ? pendingRedemptions.map(r => `
+        <article class="bg-white border-2 border-[#141413] p-4 mb-3 space-y-3">
+          <div class="font-mono text-xs text-[#C8102E]">
+            #${escapeHtml(r.id)} • ${escapeHtml(r.createdAt)}
+          </div>
+
+          <h4 class="font-extrabold text-lg">${escapeHtml(r.reward)}</h4>
+
+          <div class="bg-[#F4F3EE] p-3 text-xs space-y-1">
+            <div><strong>Mahasiswa:</strong> ${escapeHtml(r.studentName)}</div>
+            <div><strong>NIM:</strong> ${escapeHtml(r.studentNim)}</div>
+            <div><strong>User ID:</strong> ${escapeHtml(r.userId)}</div>
+            <div><strong>Biaya:</strong> ${r.cost} poin</div>
+
+            ${r.robloxUsername
+              ? `<div><strong>Username Roblox:</strong> ${escapeHtml(r.robloxUsername)}</div>`
+              : `
+                <div><strong>Nama penerima:</strong> ${escapeHtml(r.recipientName || '—')}</div>
+                <div><strong>Alamat:</strong> ${escapeHtml(r.address || '—')}</div>
+              `
+            }
+          </div>
+
+          <div class="flex gap-2">
+            <button onclick="adminProcessRedemption('${r.id}','complete')"
+              class="flex-1 brutal-btn bg-[#15803D] text-white py-2 px-2 font-mono text-xs font-bold">
+              PROSES / SELESAI
+            </button>
+
+            <button onclick="adminProcessRedemption('${r.id}','reject')"
+              class="flex-1 brutal-btn bg-white border-2 border-[#C8102E] text-[#C8102E] py-2 px-2 font-mono text-xs font-bold">
+              TOLAK + KEMBALIKAN POIN
+            </button>
+          </div>
+        </article>
+      `).join('') : `
+        <div class="bg-white border-2 border-[#141413] p-4 text-xs">
+          Belum ada permintaan penukaran baru.
         </div>
-        <div class="mb-6">
-          <div class="flex items-center justify-between gap-2 mb-3"><h3 class="font-extrabold uppercase">Antrean Penukaran Hadiah</h3><span class="font-mono text-[10px] bg-[#FBBF24] px-2 py-1">${pendingRedemptions.length} PERLU TINDAKAN</span></div>
-          ${pendingRedemptions.length ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${pendingRedemptions.map(r => `
-            <article class="bg-white border-2 border-[#141413] shadow-brutal-sm p-4 space-y-3">
-              <div class="flex items-start justify-between gap-2"><div><div class="font-mono text-[10px] text-[#C8102E] font-bold">${escapeHtml(r.id)} • ${escapeHtml(r.createdAt)}</div><h4 class="font-extrabold text-lg">${escapeHtml(r.reward)}</h4></div><span class="bg-[#FBBF24] px-2 py-1 font-mono text-[10px] font-bold">${r.cost} POIN</span></div>
-              <div class="bg-[#F4F3EE] border border-[#141413] p-3 text-xs space-y-1"><div><strong>Mahasiswa:</strong> ${escapeHtml(r.studentName || '—')}</div><div><strong>NIM:</strong> ${escapeHtml(r.studentNim || '—')}</div><div><strong>User ID:</strong> ${escapeHtml(r.userId)}</div>
-              ${r.rewardKey === 'robux' ? `<div class="pt-2 border-t border-[#aaa]"><strong>Username Roblox:</strong> <span class="font-mono text-sm">${escapeHtml(r.robloxUsername || '—')}</span></div>` : `<div class="pt-2 border-t border-[#aaa]"><strong>Nama penerima:</strong> ${escapeHtml(r.recipientName || '—')}</div><div><strong>Alamat tujuan:</strong><p class="whitespace-pre-wrap">${escapeHtml(r.address || '—')}</p></div>`}</div>
-              <div class="flex gap-2"><button onclick="adminProcessRedemption('${r.id}','complete')" class="flex-1 brutal-btn bg-[#15803D] text-white py-2 px-2 font-mono text-xs font-bold">PROSES / SELESAI</button><button onclick="adminProcessRedemption('${r.id}','reject')" class="flex-1 brutal-btn bg-white border-2 border-[#C8102E] text-[#C8102E] py-2 px-2 font-mono text-xs font-bold">TOLAK + KEMBALIKAN POIN</button></div>
-            </article>`).join('')}</div>` : `<div class="bg-white border-2 border-[#141413] p-4 text-xs text-[#575652]">Belum ada permintaan penukaran baru.</div>`}
-        </div>
-        <div class="mb-6"><h3 class="font-extrabold uppercase mb-3">Antrean Verifikasi Laporan (${pendingReports.length})</h3>
-          ${pendingReports.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${pendingReports.map(r => `
-            <div class="bg-white border-2 border-[#141413] shadow-brutal-sm p-4 flex flex-col justify-between gap-3"><div><div class="flex items-center justify-between gap-2 mb-2"><span class="font-mono text-xs font-bold bg-[#1D4ED8] text-white px-2 py-0.5">${escapeHtml(r.id)} • MENUNGGU</span><span class="font-mono text-[11px] text-[#575652]">${escapeHtml(r.createdAt)}</span></div><div class="font-bold text-sm">${escapeHtml(r.zone)} — ${escapeHtml(r.location)}</div><div class="font-mono text-xs text-[#C8102E] font-bold mt-0.5">${escapeHtml(r.category)}</div><p class="text-xs mt-2 bg-[#F4F3EE] p-2 border border-[#141413]">${escapeHtml(r.description)}</p><div class="font-mono text-[11px] mt-2">Pelapor: <strong>${escapeHtml(r.reporterName)}</strong> (NIM: ${escapeHtml(r.reporterNim)})</div>${r.photo ? `<img src="${r.photo}" class="mt-2 w-full h-28 object-cover border border-[#141413]">` : ''}</div><div class="flex flex-wrap gap-2 pt-2 border-t border-[#141413]"><button onclick="adminConfirmReport('${r.id}')" class="flex-1 brutal-btn bg-[#15803D] text-white font-mono text-xs font-bold py-2 px-3">KONFIRMASI (+1 POIN)</button><button onclick="adminDeleteReport('${r.id}')" class="brutal-btn bg-white hover:bg-[#C8102E] hover:text-white font-mono text-xs font-bold py-2 px-3">TOLAK LAPORAN</button></div></div>`).join('')}</div>` : `<div class="bg-white border-2 border-[#141413] p-4 text-xs text-[#575652]">Tidak ada laporan yang menunggu verifikasi.</div>`}
-        </div>
-        <div><h3 class="font-extrabold uppercase mb-3">Riwayat Penukaran</h3><div class="overflow-x-auto bg-white border-2 border-[#141413]"><table class="w-full text-xs"><thead class="bg-[#141413] text-white"><tr><th class="p-2 text-left">Tanggal</th><th class="p-2 text-left">Mahasiswa</th><th class="p-2 text-left">Hadiah</th><th class="p-2 text-left">Status</th><th class="p-2 text-left">Catatan</th></tr></thead><tbody>${completedRedemptions.length ? completedRedemptions.map(r => `<tr class="border-t border-[#ddd]"><td class="p-2">${escapeHtml(r.createdAt)}</td><td class="p-2">${escapeHtml(r.studentName || '—')}<br><span class="text-[#777]">${escapeHtml(r.studentNim || '')}</span></td><td class="p-2">${escapeHtml(r.reward)}</td><td class="p-2 font-bold">${escapeHtml(r.status)}</td><td class="p-2">${escapeHtml(r.adminNote || '—')}</td></tr>`).join('') : '<tr><td colspan="5" class="p-3 text-center text-[#777]">Belum ada riwayat selesai/ditolak.</td></tr>'}</tbody></table></div></div>`;
-    }
+      `}
+    </div>
+
+    <div class="mb-6">
+      <h3 class="font-extrabold uppercase mb-3">
+        Riwayat Penukaran
+      </h3>
+
+      <div class="overflow-x-auto bg-white border-2 border-[#141413]">
+        <table class="w-full text-xs">
+          <thead class="bg-[#141413] text-white">
+            <tr>
+              <th class="p-2 text-left">Tanggal</th>
+              <th class="p-2 text-left">Mahasiswa</th>
+              <th class="p-2 text-left">Hadiah</th>
+              <th class="p-2 text-left">Status</th>
+              <th class="p-2 text-left">Catatan</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${completedRedemptions.length
+              ? completedRedemptions.map(r => `
+                <tr class="border-t border-[#ddd]">
+                  <td class="p-2">${escapeHtml(r.createdAt)}</td>
+                  <td class="p-2">
+                    ${escapeHtml(r.studentName)}
+                    <br>${escapeHtml(r.studentNim)}
+                  </td>
+                  <td class="p-2">${escapeHtml(r.reward)}</td>
+                  <td class="p-2 font-bold">${escapeHtml(r.status)}</td>
+                  <td class="p-2">${escapeHtml(r.adminNote || '—')}</td>
+                </tr>
+              `).join('')
+              : `<tr><td colspan="5" class="p-3 text-center">Belum ada riwayat.</td></tr>`
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
 
     function renderReportsBoard() {
       const container = document.getElementById('reports-list-container');
