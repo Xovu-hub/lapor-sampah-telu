@@ -500,7 +500,30 @@
       REDEMPTIONS: 'telu_trash_redemptions_v1'
     };
 
-    const ADMIN_PIN = 'admin123';
+    async function verifyAdminPin(e) {
+  e.preventDefault();
+
+  const { data: { user }, error } =
+    await supabaseClient.auth.getUser();
+
+  if (error || !user) {
+    showToast('Silakan login terlebih dahulu.', true);
+    return;
+  }
+
+  const { data, error: adminError } =
+    await supabaseClient.rpc('is_admin');
+
+  if (adminError || data !== true) {
+    showToast('Akses admin ditolak.', true);
+    return;
+  }
+
+  isAdminMode = true;
+  closeAdminModal();
+  renderAll();
+  showToast('Panel Admin berhasil dibuka.');
+}
 
     let reports = JSON.parse(localStorage.getItem(STORAGE_KEYS.REPORTS)) || [];
     let users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS)) || [];
@@ -652,19 +675,7 @@ async function loadCurrentUser() {
       document.getElementById('admin-modal').classList.add('hidden');
     }
 
-    function verifyAdminPin(e) {
-      e.preventDefault();
-      const pin = document.getElementById('admin-pin-input').value;
-      if (pin === ADMIN_PIN) {
-        isAdminMode = true;
-        document.getElementById('admin-pin-input').value = '';
-        closeAdminModal();
-        renderAll();
-        showToast('Panel Verifikasi Admin dibuka.');
-      } else {
-        showToast('Kode akses tidak valid.', true);
-      }
-    }
+
 
     function exitAdminMode() {
       isAdminMode = false;
