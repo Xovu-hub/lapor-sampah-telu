@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -557,6 +558,41 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+async function loadCurrentUser() {
+  const { data: { user }, error: authError } =
+    await supabaseClient.auth.getUser();
+
+  if (authError || !user) {
+    currentUserId = null;
+    return null;
+  }
+
+  const { data: profile, error } = await supabaseClient
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single();
+
+  if (error) {
+    showToast('Gagal mengambil profil mahasiswa: ' + error.message, true);
+    return null;
+  }
+
+  currentUserId = user.id;
+
+  const currentProfile = {
+    id: user.id,
+    name: profile.full_name,
+    nim: profile.student_id,
+    email: user.email,
+    points: profile.points,
+    faculty: user.user_metadata?.faculty || ''
+  };
+
+  users = [currentProfile];
+  return currentProfile;
+}
+
     function getCurrentUser() {
       if (!currentUserId) return null;
       return users.find(u => u.id === currentUserId) || null;
@@ -672,70 +708,89 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    function handleStudentRegister(e) {
-      e.preventDefault();
-      const name = document.getElementById('reg-name').value.trim();
-      const nim = document.getElementById('reg-nim').value.trim();
-      const faculty = document.getElementById('reg-faculty').value;
-      const email = document.getElementById('reg-email').value.trim().toLowerCase();
-      const password = document.getElementById('reg-password').value;
+    
+async function handleStudentRegister(e) {
+  e.preventDefault(); 
 
-      const exists = users.some(u => u.nim === nim || u.email === email);
-      if (exists) {
-        showToast('NIM atau Email sudah terdaftar! Silakan login.', true);
-        return;
+  const name = document.getElementById('reg-name').value.trim();
+  const nim = document.getElementById('reg-nim').value.trim();
+  const faculty = document.getElementById('reg-faculty').value;
+  const email = document.getElementById('reg-email').value.trim().toLowerCase();
+  const password = document.getElementById('reg-password').value;
+
+  if (!name || !nim || !faculty || !email || !password) {
+    showToast('Semua data wajib diisi!', true);
+    return;
+  }
+
+  const { data, error } = await supabaseClient.auth.signUp ({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: name,
+        student_id: nim,
+        faculty: faculty
       }
-
-      const newUser = {
-        id: 'USR-' + Date.now(),
-        name,
-        nim,
-        faculty,
-        email,
-        password,
-        points: 0,
-        createdAt: new Date().toISOString()
-      };
-
-      users.push(newUser);
-      currentUserId = newUser.id;
-      saveData();
-      e.target.reset();
-      closeAuthModal();
-      renderAll();
-      showToast(`Akun berhasil dibuat! Selamat datang, ${newUser.name} (0 Poin).`);
     }
+  });
 
-    function handleStudentLogin(e) {
-      e.preventDefault();
-      const identifier = document.getElementById('login-identifier').value.trim().toLowerCase();
-      const password = document.getElementById('login-password').value;
+console.log("HASIL REGISTRASI:", data);
+console.log("ERROR REGISTRASI:", error);
+  if (error) {
+    showToast(error.message, true);
+    return;
+  }
 
-      const found = users.find(u =>
-        (u.nim.toLowerCase() === identifier || u.email.toLowerCase() === identifier) &&
-        u.password === password
-      );
+  e.target.reset();
 
-      if (!found) {
-        showToast('NIM/Email atau Kata Sandi tidak cocok!', true);
-        return;
-      }
+  if (!data.session) {
+    showToast('Registrasi berhasil! Silakan cek email untuk verifikasi.');
+    return;
+  }
 
-      currentUserId = found.id;
-      saveData();
-      e.target.reset();
-      closeAuthModal();
-      renderAll();
-      showToast(`Berhasil masuk sebagai ${found.name} (${found.points} Poin).`);
-    }
+  showToast(`Akun berhasil dibuat! Selamat datang, ${name}.`);
+}
 
-    function handleStudentLogout() {
-      currentUserId = null;
-      saveData();
-      if (currentBoardTab === 'mine') currentBoardTab = 'public';
-      renderAll();
-      showToast('Kamu telah keluar dari akun mahasiswa.');
-    }
+async function handleStudentLogin(e) {
+  e.preventDefault();
+
+  const identifier = document.getElementById('login-identifier').value.trim();
+  const password = document.getElementById('login-password').value;
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email: identifier,
+    password
+  });
+
+  if (error) {
+    showToast(error.message, true);
+    return;
+  }
+
+  e.target.reset();
+  closeAuthModal();
+  showToast('Berhasil login!');
+
+  await loadCurrentUser();
+  renderAll();
+}
+
+async function handleStudentLogout() {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    showToast(error.message, true);
+    return;
+  }
+
+  currentUserId = null;
+  if (currentBoardTab === 'mine') currentBoardTab = 'public';
+
+  renderAll();
+  showToast('Kamu telah keluar dari akun mahasiswa.');
+}
+
 
 
     // =========================================================================
@@ -1222,5 +1277,27 @@ document.addEventListener('DOMContentLoaded', () => {
         .replace(/'/g, '&#039;');
     }
   </script>
+  <script>
+const SUPABASE_URL = 'https://pwnkxubxrzfyakuqdgdy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_isfEC7tp_5gJpdLYv57P3Q_wHhVQynz';
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+console.log("Supabase berhasil diinisialisasi!");
+
+(async function initializeApp() {
+  try {
+    await loadCurrentUser();
+    renderAll();
+    console.log("Sesi pengguna berhasil diperiksa.");
+  } catch (error) {
+    console.error("Gagal memuat sesi:", error);
+  }
+})();
+
+</script>
 </body>
 </html>
