@@ -934,49 +934,79 @@ async function handleStudentLogout() {
       document.getElementById('photo-preview-wrapper').classList.add('hidden');
     }
 
-    function handleReportSubmit(e) {
-      e.preventDefault();
-      const user = getCurrentUser();
-      if (!user) {
-        showToast('Silakan login atau daftar akun mahasiswa terlebih dahulu!', true);
-        openAuthModal('login');
-        return;
-      }
+    
+async function handleReportSubmit(e) {
+  e.preventDefault();
 
-      const zone = 'Dalam Kampus';
-      const location = document.getElementById('report-location').value.trim();
-      const category = document.getElementById('report-category').value;
-      const description = document.getElementById('report-desc').value.trim();
-      const isAnonymous = document.getElementById('report-anonymous').checked;
+  const user = getCurrentUser();
 
-      const newReport = {
-        id: 'RPT-' + String(reports.length + 1).padStart(3, '0'),
-        userId: user.id,
-        reporterName: user.name,
-        reporterNim: user.nim,
-        reporterFaculty: user.faculty,
-        isAnonymous,
-        zone,
-        location,
-        category,
-        description,
-        photo: uploadedPhotoBase64,
-        status: 'pending',
-        pointAwarded: false, // Poin baru diberikan saat admin mengonfirmasi
-        upvotes: 1,
-        createdAt: new Date().toLocaleString('id-ID', {
-          day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-        })
-      };
+  if (!user) {
+    showToast('Silakan login terlebih dahulu!', true);
+    openAuthModal('login');
+    return;
+  }
 
-      reports.unshift(newReport);
-      saveData();
-      e.target.reset();
-      clearPhoto();
-      renderAll();
+  const location = document.getElementById('report-location').value.trim();
+  const category = document.getElementById('report-category').value;
+  const description = document.getElementById('report-desc').value.trim();
+  const isAnonymous = document.getElementById('report-anonymous').checked;
 
-      showToast(`Laporan ${newReport.id} terkirim! Menunggu konfirmasi admin untuk terbit & mendapat +1 Poin.`);
-    }
+  if (!location || !category || !description) {
+    showToast('Lengkapi semua data laporan!', true);
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('reports')
+    .insert({
+      user_id: user.id,
+      category: category,
+      description: description,
+      location: location,
+      status: 'pending',
+      awarded_points: 0
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Gagal menyimpan laporan:', error);
+    showToast('Laporan gagal dikirim: ' + error.message, true);
+    return;
+  }
+
+  const newReport = {
+    id: data.id,
+    userId: user.id,
+    reporterName: isAnonymous ? 'Anonim' : user.name,
+    reporterNim: user.nim,
+    reporterFaculty: user.faculty,
+    isAnonymous: isAnonymous,
+    zone: 'Dalam Kampus',
+    location: data.location,
+    category: data.category,
+    description: data.description,
+    photo: uploadedPhotoBase64,
+    status: data.status,
+    pointAwarded: false,
+    upvotes: 1,
+    createdAt: new Date(data.created_at).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  };
+
+  reports.unshift(newReport);
+
+  e.target.reset();
+  clearPhoto();
+  renderAll();
+
+  showToast('Laporan berhasil dikirim ke Supabase!');
+}
 
     // =========================================================================
     // ADMIN VERIFICATION (+1 POIN DIBERIKAN SAAT KONFIRMASI)
