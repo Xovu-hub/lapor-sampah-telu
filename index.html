@@ -1077,13 +1077,61 @@ async function handleReportSubmit(e) {
       renderAll();
     }
 
-    function renderAll() {
-      renderHeaderAuth();
-      renderStats();
-      renderRedemptionInfo();
-      renderAdminPanel();
-      renderReportsBoard();
-    }
+async function loadReportsFromSupabase() {
+  const { data, error } = await supabaseClient
+    .from('reports')
+    .select(`
+      id,
+      user_id,
+      category,
+      description,
+      location,
+      status,
+      awarded_points,
+      created_at,
+      profiles:user_id (
+        full_name,
+        student_id
+      )
+    `)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Gagal memuat laporan:', error);
+    showToast('Gagal memuat laporan dari database.', true);
+    return false;
+  }
+
+  reports = data.map(r => ({
+    id: r.id,
+    userId: r.user_id,
+    category: r.category,
+    description: r.description,
+    location: r.location,
+    zone: 'Dalam Kampus',
+    status: r.status,
+    pointAwarded: r.awarded_points > 0,
+    reporterName: r.profiles?.full_name || 'Mahasiswa',
+    reporterNim: r.profiles?.student_id || '-',
+    createdAt: new Date(r.created_at).toLocaleString('id-ID'),
+    photo: ''
+  }));
+
+  return true;
+}
+
+   async function renderAll() {
+  renderHeaderAuth();
+  renderStats();
+  renderRedemptionInfo();
+
+  if (isAdminMode) {
+    await loadReportsFromSupabase();
+  }
+
+  renderAdminPanel();
+  renderReportsBoard();
+}
 
     function renderHeaderAuth() {
       const user = getCurrentUser();
