@@ -1011,24 +1011,82 @@ async function handleReportSubmit(e) {
     // =========================================================================
     // ADMIN VERIFICATION (+1 POIN DIBERIKAN SAAT KONFIRMASI)
     // =========================================================================
-    function adminConfirmReport(reportId) {
-      const rpt = reports.find(r => r.id === reportId);
-      if (!rpt) return;
+   
+async function adminConfirmReport(reportId) {
+  if (!isAdminMode) {
+    showToast('Akses admin ditolak!', true);
+    return;
+  }
 
-      rpt.status = 'terkonfirmasi';
+  const report = reports.find(r => r.id === reportId);
 
-      if (!rpt.pointAwarded) {
-        const owner = users.find(u => u.id === rpt.userId);
-        if (owner) {
-          owner.points += 1;
-        }
-        rpt.pointAwarded = true;
-      }
+  if (!report) {
+    showToast('Laporan tidak ditemukan!', true);
+    return;
+  }
 
-      saveData();
-      renderAll();
-      showToast(`Laporan ${reportId} dikonfirmasi! +1 Poin diberikan ke akun pelapor (${escapeHtml(rpt.reporterName)}).`);
-    }
+  if (report.status !== 'pending') {
+    showToast('Laporan sudah diproses!', true);
+    return;
+  }
+
+  const { data: updated, error: reportError } =
+    await supabaseClient
+      .from('reports')
+      .update({
+        status: 'terkonfirmasi',
+        awarded_points: 1
+      })
+      .eq('id', reportId)
+      .eq('status', 'pending')
+      .select('id, user_id')
+      .single();
+
+  if (reportError || !updated) {
+    console.error('Gagal konfirmasi:', reportError);
+    showToast(
+      'Gagal konfirmasi: ' + (reportError?.message || 'Laporan tidak ditemukan'),
+      true
+    );
+    return;
+  }
+
+  const { data: profile, error: profileError } =
+    await supabaseClient
+      .from('profiles')
+      .select('points')
+      .eq('id', updated.user_id)
+      .single();
+
+  if (profileError) {
+    console.error('Gagal membaca poin:', profileError);
+    showToast('Status laporan berubah, tetapi poin belum ditambahkan.', true);
+    await loadReportsFromSupabase();
+    renderAll();
+    return;
+  }
+
+  const { error: pointsError } = await supabaseClient
+    .from('profiles')
+    .update({
+      points: (profile.points || 0) + 1
+    })
+    .eq('id', updated.user_id);
+
+  if (pointsError) {
+    console.error('Gagal menambahkan poin:', pointsError);
+    showToast('Status berubah, tetapi poin gagal ditambahkan.', true);
+    await loadReportsFromSupabase();
+    renderAll();
+    return;
+  }
+
+  await loadReportsFromSupabase();
+  renderAll();
+
+  showToast('Laporan dikonfirmasi! +1 poin berhasil diberikan.');
+}
+
 
     function adminUpdateStatus(reportId, newStatus) {
       const rpt = reports.find(r => r.id === reportId);
