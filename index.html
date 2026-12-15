@@ -1039,12 +1039,33 @@ async function handleReportSubmit(e) {
       showToast(`Status laporan ${reportId} diubah menjadi: ${newStatus.toUpperCase()}.`);
     }
 
-    function adminDeleteReport(reportId) {
-      reports = reports.filter(r => r.id !== reportId);
-      saveData();
-      renderAll();
-      showToast(`Laporan ${reportId} dihapus.`);
-    }
+  
+async function adminDeleteReport(reportId) {
+  if (!isAdminMode) {
+    showToast('Akses admin ditolak!', true);
+    return;
+  }
+
+  const confirmed = confirm('Yakin ingin menolak dan menghapus laporan ini?');
+  if (!confirmed) return;
+
+  const { error } = await supabaseClient
+    .from('reports')
+    .delete()
+    .eq('id', reportId);
+
+  if (error) {
+    console.error('Gagal menghapus laporan:', error);
+    showToast('Gagal menolak laporan: ' + error.message, true);
+    return;
+  }
+
+  await loadReportsFromSupabase();
+  renderAll();
+
+  showToast('Laporan berhasil ditolak dan dihapus.');
+}
+
 
     function resetAllSystemData() {
       if (!confirm('Yakin menghapus semua laporan, riwayat penukaran, dan mereset seluruh poin akun? Tindakan ini tidak dapat dibatalkan.')) return;
